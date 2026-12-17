@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="心情月曆：每天選一個心情顏色、寫一句話，資料只存在你自己的手機裡。">
+<meta name="theme-color" content="#ff8fab">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="心情月曆">
+<title>心情月曆</title>
+<style>
+:root{--bg:#f6dde4;--card:#fff8fa;--ink:#3a2731;--soft:#86697a;--line:#ecc9d3;--empty:#f4d6de;--accent:#c8436f;--field:#fff;--sh:#c9879b33;--shadow:0 10px 30px var(--sh)}
+@supports (color:light-dark(red,red)){
+:root{color-scheme:light dark;
+--bg:light-dark(#f6dde4,#1c1420);
+--card:light-dark(#fff8fa,#29202f);
+--ink:light-dark(#3a2731,#f4e7ed);
+--soft:light-dark(#86697a,#b7a2b1);
+--line:light-dark(#ecc9d3,#3e2f45);
+--empty:light-dark(#f4d6de,#342840);
+--accent:light-dark(#c8436f,#ff8fb3);--field:light-dark(#fff,#21192a);
+--sh:light-dark(#c9879b33,#0006)}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--userbg,var(--bg));color:var(--ink);font:17px/1.55 "Kaiti TC","STKaiti","BiauKai","DFKai-SB","標楷體","KaiTi","Noto Serif TC","Noto Serif CJK TC","Songti TC","PMingLiU","新細明體",serif;overflow-x:clip;min-height:100vh}
+body.decorating{padding-bottom:230px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default;opacity:.45}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+main{max-width:1080px;margin:0 auto;padding:max(22px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px));display:grid;gap:18px}
+@media(min-width:780px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start;padding-top:32px}#cal-box{grid-row:span 2}}
+header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h1{font-size:clamp(30px,7vw,40px);line-height:1.05;margin:0 auto 0 0;font-weight:700}
+h2{font-size:21px;margin:0 0 10px;font-weight:700}
+.nav{display:flex;align-items:center;gap:4px}
+.nav b{font-size:20px;min-width:7.2em;text-align:center}
+.ic{width:44px;height:44px;border-radius:50%;border:0;background:var(--card);box-shadow:var(--shadow);font-size:22px;line-height:1}
+.pill{min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--line);background:var(--card)}
+.pill.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.card{background:var(--card);border-radius:24px;padding:18px;box-shadow:var(--shadow)}
+#cal-box{position:relative}
+.wk,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.wk{margin:14px 0 6px;color:var(--soft);font-size:14px;text-align:center}
+.grid button{aspect-ratio:1;border:0;border-radius:14px;background:var(--empty);position:relative;padding:0;display:flex;align-items:flex-start;justify-content:flex-start;transition:transform .15s}
+.grid button span{font-size:14px;padding:5px 0 0 7px;line-height:1}
+.grid button.has span{color:#3a2731}
+.grid button.today{box-shadow:inset 0 0 0 2.5px var(--ink)}
+.grid button.sel{transform:scale(1.08);box-shadow:0 0 0 3px var(--accent);z-index:1}
+.grid button.fut{opacity:.4;cursor:default}
+.grid button .mk{position:absolute;right:6px;bottom:6px;display:flex;gap:3px}
+.grid button .mk i{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.55}
+.grid button .mk i.ph{border-radius:2px;opacity:.8}
+.grid button.has .mk{color:#3a2731}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:14px;font-size:14px;color:var(--soft)}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--c);margin-right:5px;vertical-align:-1px}
+/* stickers on the calendar */
+#deco{position:absolute;inset:0;pointer-events:none;z-index:3}
+.dk{position:absolute;transform:translate(-50%,-50%) rotate(var(--r,0deg));touch-action:none;filter:drop-shadow(0 2px 2px #3a273133)}
+.dk svg,.dk img{display:block;width:100%;height:auto}
+body.decorating .dk{pointer-events:auto;cursor:grab}
+.dk.sel{outline:2px dashed var(--accent);outline-offset:4px;border-radius:8px}
+.dk .x{position:absolute;top:-16px;right:-16px;width:30px;height:30px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:18px;line-height:1;display:none;transform:rotate(calc(var(--r,0deg) * -1))}
+.dk.sel .x{display:block}
+.tray{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);box-shadow:0 -8px 30px var(--sh);border-radius:24px 24px 0 0;padding:12px max(16px,env(safe-area-inset-left,0px)) max(14px,env(safe-area-inset-bottom,0px))}
+.tray[hidden]{display:none}
+.tray .top{display:flex;align-items:center;gap:10px}
+.tray .top p{margin:0 auto 0 0;font-size:15px;color:var(--soft)}
+.pick{display:flex;gap:8px;overflow-x:auto;padding:10px 2px;scroll-snap-type:x proximity}
+.pick button{flex:none;width:58px;height:58px;border-radius:16px;border:0;background:var(--empty);padding:7px;scroll-snap-align:start}
+.pick svg,.pick img{width:100%;height:100%;display:block}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.acts .pill{padding:0 14px}
+#day h2 small{font-size:15px;color:var(--soft);font-weight:400;margin-left:6px}
+.moods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.moods button{min-height:56px;border-radius:16px;border:2px solid transparent;background:var(--empty);background:color-mix(in srgb,var(--c) 30%,var(--card));display:flex;align-items:center;gap:8px;padding:6px 10px;text-align:left}
+.moods button::before{content:"";flex:none;width:22px;height:22px;border-radius:50%;background:var(--c)}
+.moods button.on{background:var(--c);border-color:var(--ink);color:#3a2731;font-weight:700}
+label,.lab{display:block;font-size:15px;color:var(--soft);margin:16px 0 6px}
+textarea{width:100%;font-size:17px;min-height:84px;padding:12px 14px;border-radius:16px;border:1.5px solid var(--line);background:var(--field);resize:vertical}
+.photo img{width:100%;max-height:340px;object-fit:cover;border-radius:16px;display:block;margin-bottom:10px}
+.photo p{margin:0 0 8px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.note{color:var(--soft);font-size:14px;margin:0}
+.warn{color:var(--accent);font-weight:700;margin-top:6px}
+.fut-msg{color:var(--soft);margin:6px 0 0}
+.bars{display:grid;gap:8px;margin:6px 0 16px}
+.bar{display:grid;grid-template-columns:4.5em minmax(0,1fr) 2.2em;align-items:center;gap:8px;font-size:15px}
+.bar div{height:14px;border-radius:7px;background:var(--empty);overflow:hidden}
+.bar div b{display:block;height:100%;border-radius:7px;background:var(--c)}
+.bar em{font-style:normal;text-align:right;color:var(--soft)}
+.big{font-size:30px;line-height:1.1;margin:0 0 4px}
+.big b{color:var(--accent)}
+ul.lines{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+ul.lines li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 12px;border-radius:14px;background:var(--empty);background:color-mix(in srgb,var(--c,var(--empty)) 22%,var(--card))}
+ul.lines li span{font-size:14px;color:var(--soft);padding-top:2px;white-space:nowrap}
+ul.lines li p{margin:0;overflow-wrap:anywhere}
+ul.lines li img{width:56px;height:56px;object-fit:cover;border-radius:10px}
+details{border-top:1.5px solid var(--line);padding-top:6px;margin-top:6px}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:17px}
+.bgs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 6px}
+.bgs button{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--c)}
+.bgs button.on{border:3px solid var(--accent)}
+.bgs input[type=color],.medit input[type=color]{width:52px;height:44px;border:0;border-radius:12px;padding:0;background:none}
+.medit{display:grid;gap:8px;margin:6px 0 10px}
+.medit div{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;align-items:center}
+.medit input[type=text]{min-height:44px;font-size:16px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--field)}
+#out{width:100%;min-height:120px;font-size:13px;font-family:ui-monospace,monospace;margin-top:8px}
+.file{position:relative;overflow:hidden;display:inline-flex;align-items:center}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:16px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <section id="cal-box" class="card" aria-label="月曆">
+    <header>
+      <h1>心情月曆</h1>
+      <div class="nav">
+        <button class="ic" id="prev" aria-label="上個月">‹</button>
+        <b id="mtitle"></b>
+        <button class="ic" id="next" aria-label="下個月">›</button>
+      </div>
+    </header>
+    <div class="wk"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+    <div class="grid" id="grid"></div>
+    <div class="legend" id="legend"></div>
+    <div class="row"><button class="pill" id="today-btn">回到今天</button><button class="pill" id="deco-btn">貼貼紙</button><button class="pill" id="color-btn">改顏色</button></div>
+    <p class="note" id="sync" style="margin-top:8px"></p>
+    <p class="note warn" id="warn" role="status" hidden></p>
+    <div id="deco" aria-hidden="true"></div>
+  </section>
+
+  <section id="day" class="card" aria-label="這一天">
+    <h2 id="dtitle"></h2>
+    <div class="moods" id="moods"></div>
+    <p class="fut-msg" id="futmsg" hidden>這天還沒到，到時候再來記。</p>
+    <label for="line">今天的一句話</label>
+    <textarea id="line" maxlength="100" placeholder="想到什麼寫什麼，一句就好"></textarea>
+    <p class="lab">照片</p>
+    <div class="photo" id="photo"></div>
+    <div class="row"><p class="note" id="saved" aria-live="polite"></p><button class="pill" id="clear" style="margin-left:auto">清除這天</button></div>
+  </section>
+
+  <section id="month" class="card" aria-label="這個月">
+    <p class="big" id="mbig"></p>
+    <p class="note" id="msub"></p>
+    <div class="bars" id="bars"></div>
+    <h2>這個月的每一句</h2>
+    <ul class="lines" id="lines"></ul>
+    <details id="colors">
+      <summary>改顏色（背景和心情）</summary>
+      <p class="lab">背景顏色</p>
+      <div class="bgs" id="bgs"></div>
+      <p class="lab">心情的名字和顏色</p>
+      <div class="medit" id="medit"></div>
+      <button class="pill" id="mreset">心情恢復預設</button>
+    </details>
+    <details>
+      <summary>備份資料</summary>
+      <p class="note">匯出會存成一個檔案，照片和貼紙位置也一起放進去；換手機或想留一份時用。匯入會把檔案裡的日子合併進來，不會刪掉已經記的。</p>
+      <div class="row">
+        <button class="pill" id="export">匯出備份</button>
+        <span class="pill file">匯入備份<input type="file" id="import" accept=".json,application/json,text/plain" aria-label="匯入備份"></span>
+      </div>
+      <p class="note" id="bnote" aria-live="polite"></p>
+      <textarea id="out" hidden aria-label="備份內容"></textarea>
+      <div class="row" id="outrow" hidden><button class="pill" id="copy">複製備份內容</button><button class="pill" id="paste-in">匯入貼上的內容</button></div>
+    </details>
+  </section>
+</main>
+
+<div class="tray" id="tray" hidden>
+  <div class="top"><p id="tray-msg">點一個貼紙放上去，再拖到喜歡的位置</p><button class="pill on" id="deco-done">完成</button></div>
+  <div class="pick" id="pick"></div>
+  <div class="acts">
+    <button class="pill" id="d-small" disabled>縮小</button>
+    <button class="pill" id="d-big" disabled>放大</button>
+    <button class="pill" id="d-turn" disabled>轉一下</button>
+    <button class="pill" id="d-del" disabled>拿掉</button>
+  </div>
+</div>
+
+<script>
+{
+const DEF = [
+  {id:'m1', n:'快樂', c:'#ff8fab'},
+  {id:'m2', n:'開心', c:'#ffcb5c'},
+  {id:'m3', n:'平靜', c:'#8fd6b8'},
+  {id:'m4', n:'累', c:'#bdb2e6'},
+  {id:'m5', n:'難過', c:'#86a8dc'},
+  {id:'m6', n:'煩躁', c:'#f2895f'}
+];
+// Hand-drawn stickers (32x32). Own pictures can be added later as {id, n, img}.
+const K = '#3a2731';
+const STICKERS = [
+  {id:'cat', n:'貓咪', svg:'<path d="M7 13L8 5l5 5q3-1 6 0l5-5 1 8q2 4 0 9-3 5-9 5t-9-5q-2-5 0-9z" fill="#f7c59f"/><circle cx="12.5" cy="17" r="1.3" fill="'+K+'" stroke="none"/><circle cx="19.5" cy="17" r="1.3" fill="'+K+'" stroke="none"/><path d="M15 20h2l-1 1.2z" fill="#e8768f"/><circle cx="10.3" cy="20.5" r="1.6" fill="#ff8fab" stroke="none" opacity=".6"/><circle cx="21.7" cy="20.5" r="1.6" fill="#ff8fab" stroke="none" opacity=".6"/><path d="M3 18.5l4 .5M3 21.5l4-.5M29 18.5l-4 .5M29 21.5l-4-.5" fill="none"/>'},
+  {id:'star', n:'星星', svg:'<path d="M16 4l3.5 8.1 8.9.9-6.7 5.9 1.9 8.6L16 23l-7.6 4.5 1.9-8.6L3.6 13l8.9-.9z" fill="#ffd35c"/><circle cx="13.5" cy="17" r="1.1" fill="'+K+'" stroke="none"/><circle cx="18.5" cy="17" r="1.1" fill="'+K+'" stroke="none"/><path d="M15 19.3q1 .9 2 0" fill="none"/>'},
+  {id:'heart', n:'愛心', svg:'<path d="M16 27C6 20 3 15 5 10s8-5 11 0c3-5 9-5 11 0s-1 10-11 17z" fill="#ff8fab"/><ellipse cx="10" cy="11.5" rx="2" ry="1.2" fill="#fff" stroke="none" opacity=".8" transform="rotate(-35 10 11.5)"/>'},
+  {id:'cloud', n:'雲朵', svg:'<path d="M9 23q-5 0-5-4.5T9 14q1-6 7-6t7 5q5 0 5 5t-5 5z" fill="#fff"/><path d="M12 18q1 1 2 0M18 18q1 1 2 0" fill="none"/><circle cx="10.5" cy="20" r="1.4" fill="#ff8fab" stroke="none" opacity=".55"/><circle cx="21.5" cy="20" r="1.4" fill="#ff8fab" stroke="none" opacity=".55"/>'},
+  {id:'coffee', n:'咖啡', svg:'<path d="M22 15q5 0 5 3.5T22 22" fill="none"/><path d="M7 13h15v6q0 7-7.5 7T7 19z" fill="#f3dcc6"/><path d="M14.5 21.5c-2.2-1.4-3-2.6-2.2-3.6.7-.8 1.6-.4 2.2.3.6-.7 1.5-1.1 2.2-.3.8 1-0 2.2-2.2 3.6z" fill="#ff8fab" stroke="none"/><path d="M11.5 10q-1-1.5 0-3t0-3M17.5 10q-1-1.5 0-3t0-3" fill="none" stroke="#c9a7d9"/>'},
+  {id:'flower', n:'小花', svg:'<circle cx="16" cy="9.5" r="5" fill="#ffb3c6"/><circle cx="22.2" cy="14" r="5" fill="#ffb3c6"/><circle cx="19.8" cy="21.3" r="5" fill="#ffb3c6"/><circle cx="12.2" cy="21.3" r="5" fill="#ffb3c6"/><circle cx="9.8" cy="14" r="5" fill="#ffb3c6"/><circle cx="16" cy="16" r="4" fill="#ffd35c"/>'},
+  {id:'moon', n:'月亮', svg:'<path d="M19 4.5A12 12 0 1 0 27.5 22 9.5 9.5 0 1 1 19 4.5z" fill="#fff0a8"/><path d="M10 17q1 1 2 0" fill="none"/><circle cx="9" cy="20" r="1.3" fill="#ff8fab" stroke="none" opacity=".55"/>'},
+  {id:'sparkle', n:'閃閃', svg:'<path d="M14 4q1.5 9 10 10.5Q15.5 16 14 25q-1.5-9-10-10.5Q12.5 13 14 4z" fill="#c9b8ff"/><path d="M25 20q.7 3.5 4 4-3.3.5-4 4-.7-3.5-4-4 3.3-.5 4-4z" fill="#ffd35c"/>'},
+  {id:'rainbow', n:'彩虹', svg:'<path d="M5 23a11 11 0 0 1 22 0" fill="none" stroke="#ff8fab" stroke-width="3.5"/><path d="M8.7 23a7.3 7.3 0 0 1 14.6 0" fill="none" stroke="#ffd35c" stroke-width="3.5"/><path d="M12.3 23a3.7 3.7 0 0 1 7.4 0" fill="none" stroke="#8fd6b8" stroke-width="3.5"/><path d="M2.5 26q0-3 3-3 1-2 3-1 2.5 0 2.5 2.5 0 1.5-2 1.5h-5.5zM21 26.5q0-2.5 2.5-2.5 1-2 3-1.5 3 0 3 3 0 1-1.5 1z" fill="#fff"/>'},
+  {id:'berry', n:'草莓', svg:'<path d="M16 28q-9-6-9-14 0-4 4-4 5-1 10 0 4 0 4 4 0 8-9 14z" fill="#ff7a8a"/><path d="M11 10l2-4 3 3 3-3 2 4z" fill="#8fd6b8"/><g fill="#fff6c9" stroke="none"><ellipse cx="12" cy="15" rx=".7" ry="1"/><ellipse cx="16" cy="14" rx=".7" ry="1"/><ellipse cx="20" cy="15" rx=".7" ry="1"/><ellipse cx="14" cy="19" rx=".7" ry="1"/><ellipse cx="18" cy="19" rx=".7" ry="1"/><ellipse cx="16" cy="23" rx=".7" ry="1"/></g>'},
+  {id:'book', n:'書本', svg:'<path d="M4 9q6-2 12 1v16q-6-3-12-1zM28 9q-6-2-12 1v16q6-3 12-1z" fill="#fff"/><path d="M7 13q3-.8 6 .3M7 16.5q3-.8 6 .3M19 13.3q3-1.1 6-.3M19 16.8q3-1.1 6-.3" fill="none" stroke="#c9a7d9"/><path d="M4 25q6-2 12 1 6-3 12-1" fill="none"/>'},
+  {id:'note', n:'音符', svg:'<path d="M12.5 22V9l12-3v13" fill="none"/><path d="M12.5 12.5l12-3" fill="none"/><circle cx="9.5" cy="22.5" r="3.5" fill="#86a8dc"/><circle cx="21.5" cy="19.5" r="3.5" fill="#86a8dc"/>'},
+  {id:'letter', n:'信', svg:'<rect x="5" y="9" width="22" height="15" rx="3" fill="#ffe3ea"/><path d="M5.5 10.5L16 18l10.5-7.5" fill="none"/><path d="M16 25.5c-2.4-1.5-3.3-2.8-2.4-3.9.8-.9 1.8-.4 2.4.3.6-.7 1.6-1.2 2.4-.3.9 1.1 0 2.4-2.4 3.9z" fill="#ff8fab" stroke="none"/>'},
+  {id:'clover', n:'幸運草', svg:'<path d="M16 17q-1 6-3 10" fill="none"/><circle cx="16" cy="10" r="4.5" fill="#8fd6b8"/><circle cx="11" cy="15" r="4.5" fill="#8fd6b8"/><circle cx="21" cy="15" r="4.5" fill="#8fd6b8"/><circle cx="16" cy="14" r="2" fill="#bdebd6" stroke="none"/>'},
+  {id:'ribbon', n:'蝴蝶結', svg:'<path d="M16 16L5 9q-2 7 0 14zM16 16l11-7q2 7 0 14z" fill="#ffb3c6"/><path d="M14 18l-3 9 3-1 1 2 1-10M18 18l3 9-3-1-1 2-1-10" fill="#ff8fab"/><circle cx="16" cy="16" r="3" fill="#ff8fab"/>'},
+  {id:'sun', n:'太陽', svg:'<path d="M16 3v4M16 25v4M3 16h4M25 16h4M6.8 6.8l2.8 2.8M22.4 22.4l2.8 2.8M6.8 25.2l2.8-2.8M22.4 9.6l2.8-2.8" fill="none" stroke="#f2a63c" stroke-width="2"/><circle cx="16" cy="16" r="7" fill="#ffd35c"/><path d="M13 15.5v.1M19 15.5v.1" stroke-width="2.2"/><path d="M14.5 18.5q1.5 1.2 3 0" fill="none"/>'},
+  {id:'rain', n:'雨天', svg:'<path d="M16 6V4" fill="none"/><path d="M4 16Q4 6 16 6t12 10q-3-2.5-6 0-3-2.5-6 0-3-2.5-6 0-3-2.5-6 0z" fill="#86a8dc"/><path d="M16 16v9q0 3-3 2.5" fill="none"/><g fill="#bfe0ff"><path d="M6 20q-1.6 2.6 0 3.6 1.6-1 0-3.6z"/><path d="M24.5 21q-1.6 2.6 0 3.6 1.6-1 0-3.6z"/><path d="M21 26q-1.3 2 0 3 1.3-1 0-3z"/></g>'},
+  {id:'dog', n:'小狗', svg:'<path d="M9 14q0-7 7-7t7 7v5q0 7-7 7t-7-7z" fill="#f3dcc6"/><path d="M9.5 10Q4 9 4.5 16q.5 4 4 2M22.5 10q5.5-1 5 6-.5 4-4 2" fill="#b98a6a"/><circle cx="13" cy="15.5" r="1.3" fill="'+K+'" stroke="none"/><circle cx="19" cy="15.5" r="1.3" fill="'+K+'" stroke="none"/><ellipse cx="16" cy="21" rx="3.6" ry="2.7" fill="#fff"/><ellipse cx="16" cy="19.8" rx="1.4" ry="1" fill="'+K+'" stroke="none"/><path d="M15 22.6q1 2 2 0" fill="#ff8fab"/>'},
+  {id:'rabbit', n:'兔子', svg:'<path d="M11 14Q8 3 11.5 3T14 14M18 14q-.5-11 2.5-11t.5 11" fill="#fff"/><path d="M11.8 11.5q-1.3-6 .1-6t.9 6zM19.3 11.5q-.2-6 1.1-6t-.1 6z" fill="#ffb3c6" stroke="none"/><ellipse cx="16" cy="20" rx="9" ry="7.5" fill="#fff"/><circle cx="12.5" cy="19" r="1.2" fill="'+K+'" stroke="none"/><circle cx="19.5" cy="19" r="1.2" fill="'+K+'" stroke="none"/><path d="M15.2 21h1.6l-.8.9z" fill="#ff8fab"/><circle cx="10.5" cy="22" r="1.5" fill="#ff8fab" stroke="none" opacity=".55"/><circle cx="21.5" cy="22" r="1.5" fill="#ff8fab" stroke="none" opacity=".55"/>'},
+  {id:'fox', n:'狐狸', svg:'<path d="M5 8l6 5q5-2 10 0l6-5q0 9-4 13-3 5-7 6-4-1-7-6-4-4-4-13z" fill="#f2a05f"/><path d="M8 18q5 0 8 5 3-5 8-5-2 6-8 9-6-3-8-9z" fill="#fff"/><path d="M7 10.5l3 2.5-2.3 1.6z" fill="'+K+'" stroke="none"/><path d="M25 10.5l-3 2.5 2.3 1.6z" fill="'+K+'" stroke="none"/><circle cx="12.5" cy="16.5" r="1.2" fill="'+K+'" stroke="none"/><circle cx="19.5" cy="16.5" r="1.2" fill="'+K+'" stroke="none"/><circle cx="16" cy="23.2" r="1.2" fill="'+K+'" stroke="none"/>'},
+  {id:'party', n:'慶祝', svg:'<path d="M4.5 27.5L10 13l9 9z" fill="#ffcb5c"/><path d="M7.6 19.8l5.4 4.3M6 24.3l3.3 2.4" fill="none" stroke="#f2895f"/><path d="M14 11q2.5-3.5 0-7M20.5 17.5q3.5-1.5 6.5 1.5M17 13.5q2-4.5 7-4" fill="none" stroke="#86a8dc"/><g stroke="none"><circle cx="22" cy="5.5" r="1.6" fill="#ff8fab"/><circle cx="27.5" cy="13" r="1.4" fill="#8fd6b8"/><circle cx="10" cy="7" r="1.3" fill="#c9b8ff"/><rect x="25" y="23" width="2.6" height="2.6" rx=".6" fill="#ffcb5c" transform="rotate(25 26.3 24.3)"/><rect x="18" y="7" width="2.4" height="2.4" rx=".6" fill="#8fd6b8" transform="rotate(-20 19.2 8.2)"/></g>'},
+  {id:'cake', n:'生日蛋糕', svg:'<path d="M16 3.5q-2.6 3 0 4.6 2.6-1.6 0-4.6z" fill="#ffcb5c"/><rect x="14.5" y="8.5" width="3" height="6.5" rx="1" fill="#86a8dc"/><rect x="5" y="15" width="22" height="12" rx="2.5" fill="#fff3e6"/><path d="M5 18q0-3 3-3h16q3 0 3 3-2 2-4 0-2 2-4 0-2 2-4 0-2 2-4 0-2 2-4 0-1 1.5-2 0z" fill="#ff8fab"/><g stroke="none"><circle cx="10" cy="23" r="1" fill="#8fd6b8"/><circle cx="16" cy="24" r="1" fill="#ffcb5c"/><circle cx="22" cy="23" r="1" fill="#c9b8ff"/></g>'}
+];
+const BGS = [
+  {n:'預設', c:''}, {n:'奶油黃', c:'#fbefc9'}, {n:'雲白', c:'#f4f2ef'}, {n:'薄荷', c:'#d7f0e4'},
+  {n:'天空', c:'#d9e8fb'}, {n:'薰衣草', c:'#e6def7'}, {n:'夜晚', c:'#1c1420'}
+];
+const LK = 'moodcal.v1';
+const WD = ['日','一','二','三','四','五','六'];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const keyOf = (y, m, d) => y + '-' + pad(m + 1) + '-' + pad(d);
+let now = new Date();
+let TODAY = keyOf(now.getFullYear(), now.getMonth(), now.getDate());
+const isColor = c => /^#[0-9a-f]{6}$/i.test(c || '');
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const OLD_M1 = ['超開心', '樂！！！'];
+const fixMoods = ms => ms.map(m => m.id === 'm1' && OLD_M1.includes(m.n) ? {...m, n: '快樂'} : m);
+const stickerOf = id => STICKERS.find(s => s.id === id);
+const stickerArt = s => s.img ? '<img src="' + esc(s.img) + '" alt="">' : '<svg viewBox="0 0 32 32" aria-hidden="true"><g stroke="' + K + '" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">' + s.svg + '</g></svg>';
+const num = (v, d) => Number.isFinite(+v) ? +v : d;
+const cleanDeco = list => (Array.isArray(list) ? list : []).filter(d => d && stickerOf(d.id)).slice(0, 40)
+  .map(d => ({id: d.id, x: clamp(num(d.x, 50), 0, 100), y: clamp(num(d.y, 50), -6, 106), s: clamp(num(d.s, 1), .5, 2.6), r: Math.round(num(d.r, 0)) % 360}));
+
+const MOOD_ID = /^[A-Za-z0-9_-]{1,16}$/;
+const safeMoods = ms => {
+  const seen = new Set(), ok = [];
+  for (const m of Array.isArray(ms) ? ms : []) {
+    if (!m || typeof m.id !== 'string' || !MOOD_ID.test(m.id) || typeof m.n !== 'string' || seen.has(m.id)) continue;
+    const n = m.n.trim();
+    if (!n) continue;
+    seen.add(m.id);
+    ok.push({id: m.id, n: n.slice(0, 8), c: isColor(m.c) ? m.c : '#cccccc'});
+    if (ok.length >= 12) break;
+  }
+  return ok.length ? ok : DEF.map(m => ({...m}));
+};
+
+const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/, MONTH_KEY = /^\d{4}-\d{2}$/;
+const cleanRec = r => {
+  if (!r || typeof r !== 'object') return null;
+  if (r.del) return {del: true, at: num(r.at, 0)};
+  const p = r.p && typeof r.p === 'object' ? (r.p.l ? {l: 1} : null) : null;
+  return {m: typeof r.m === 'string' ? r.m : null, t: typeof r.t === 'string' ? r.t.slice(0, 100) : '', p, at: num(r.at, 0)};
+};
+const cleanDays = o => { const out = {}; if (o && typeof o === 'object' && !Array.isArray(o)) for (const k in o) { const r = DAY_KEY.test(k) && cleanRec(o[k]); if (r) out[k] = r; } return out; };
+const cleanDecoMap = o => { const out = {}; if (o && typeof o === 'object' && !Array.isArray(o)) for (const k in o) { const d = o[k]; if (MONTH_KEY.test(k) && d && typeof d === 'object') out[k] = {items: cleanDeco(d.items), at: num(d.at, 0)}; } return out; };
+let S = {moods: DEF.map(m => ({...m})), bg: '', mAt: 0, days: {}, deco: {}};
+try {
+  const raw = JSON.parse(localStorage.getItem(LK) || 'null');
+  if (raw && raw.days) S = {moods: fixMoods(safeMoods(raw.moods)), bg: isColor(raw.bg) ? raw.bg : '', mAt: num(raw.mAt, 0), days: cleanDays(raw.days), deco: cleanDecoMap(raw.deco)};
+} catch (e) {}
+
+let vy = now.getFullYear(), vm = now.getMonth(), sel = TODAY;
+let decorating = false, dSel = -1;
+
+let lsFailed = false;
+const keepLocal = () => {
+  try { localStorage.setItem(LK, JSON.stringify(S)); if (lsFailed) { lsFailed = false; checkSpace(); } }
+  catch (e) { lsFailed = true; showWarn('這台裝置的儲存空間滿了，剛剛的修改可能沒存到這台裝置上。請先「匯出備份」，再拿掉一些舊照片。'); }
+};
+function showWarn(msg) { const w = $('warn'); if (!w) return; w.textContent = msg; w.hidden = !msg; }
+async function checkSpace() {
+  if (lsFailed) return;
+  try {
+    const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
+    if (est && est.quota && est.usage / est.quota > 0.8) showWarn('這台裝置給月曆的空間已用了 ' + Math.round(est.usage / est.quota * 100) + '%。建議先「匯出備份」，再拿掉一些舊照片。');
+    else showWarn('');
+  } catch (e) {}
+}
+const has = r => r && !r.del && (r.m || r.t || r.p);
+const live = k => { const r = S.days[k]; return has(r) ? r : null; };
+const moodOf = id => S.moods.find(m => m.id === id);
+const monthKey = () => vy + '-' + pad(vm + 1);
+const decoOf = () => { const d = S.deco[monthKey()]; return d && Array.isArray(d.items) ? d.items : []; };
+
+// ---- photos kept on this device (when the page can't store them with the page) ----
+const idb = (mode, fn) => new Promise((ok, no) => {
+  let req;
+  try { req = indexedDB.open('moodcal-photos', 1); } catch (e) { no(e); return; }
+  req.onupgradeneeded = () => req.result.createObjectStore('p');
+  req.onerror = () => no(req.error);
+  req.onsuccess = () => {
+    const tx = req.result.transaction('p', mode), r = fn(tx.objectStore('p'));
+    tx.oncomplete = () => ok(r && r.result);
+    tx.onerror = () => no(tx.error);
+  };
+});
+const localUrls = {};
+function photoSrc(k, p) {
+  if (!p) return '';
+  if (p.l) {
+    if (localUrls[k] === undefined) {
+      localUrls[k] = '';
+      idb('readonly', st => st.get(k)).then(b => { if (b) { localUrls[k] = URL.createObjectURL(b); renderDay(false); renderMonth(); } }).catch(() => {});
+    }
+    return localUrls[k];
+  }
+  return '';
+}
+async function storePhoto(k, blob) {
+  await idb('readwrite', st => st.put(blob, k));
+  if (localUrls[k]) URL.revokeObjectURL(localUrls[k]);
+  localUrls[k] = URL.createObjectURL(blob);
+  return {l: 1};
+}
+function dropPhoto(k, p) {
+  if (!p) return;
+  if (p.l) { idb('readwrite', st => st.delete(k)).catch(() => {}); if (localUrls[k]) URL.revokeObjectURL(localUrls[k]); delete localUrls[k]; }
+}
+async function shrink(file) {
+  let src, url = '';
+  try { src = await createImageBitmap(file); } catch (e) {
+    url = URL.createObjectURL(file);
+    src = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = url; });
+  }
+  const w = src.width, h = src.height, f = Math.min(1, 1000 / Math.max(w, h));
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(w * f); cv.height = Math.round(h * f);
+  const cx = cv.getContext('2d');
+  cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+  cx.drawImage(src, 0, 0, cv.width, cv.height);
+  if (url) URL.revokeObjectURL(url);
+  return new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('toBlob')), 'image/jpeg', 0.8));
+}
+
+// ---- saving ----
+function update(k, patch) {
+  const cur = live(k) || {};
+  const r = {m: cur.m || null, t: cur.t || '', p: cur.p || null, ...patch};
+  const rec = has(r) ? r : {del: true};
+  rec.at = Date.now();
+  S.days[k] = rec;
+  keepLocal();
+  $('saved').textContent = '已儲存';
+}
+function saveSettings() {
+  S.mAt = Date.now();
+  keepLocal();
+}
+function saveDeco(items) {
+  const mk = monthKey();
+  S.deco[mk] = {items, at: Date.now()};
+  keepLocal();
+}
+
+// ---- drawing ----
+function applyBg() {
+  if (isColor(S.bg)) document.body.style.setProperty('--userbg', S.bg);
+  else document.body.style.removeProperty('--userbg');
+}
+function renderCal() {
+  $('mtitle').textContent = vy + '年' + (vm + 1) + '月';
+  const first = new Date(vy, vm, 1).getDay();
+  const n = new Date(vy, vm + 1, 0).getDate();
+  let h = '<span></span>'.repeat(first);
+  for (let d = 1; d <= n; d++) {
+    const k = keyOf(vy, vm, d), r = live(k), m = r && moodOf(r.m);
+    const cls = [m ? 'has' : '', k === TODAY ? 'today' : '', k === sel ? 'sel' : '', k > TODAY ? 'fut' : ''].join(' ');
+    const lab = (vm + 1) + '月' + d + '日' + (m ? '，' + m.n : '') + (r && r.t ? '，有寫一句' : '') + (r && r.p ? '，有照片' : '');
+    h += '<button class="' + cls + '" data-k="' + k + '" aria-label="' + esc(lab) + '"' + (m && isColor(m.c) ? ' style="background:' + m.c + '"' : '') + '><span>' + d + '</span>'
+      + ((r && (r.t || r.p)) ? '<b class="mk">' + (r.t ? '<i></i>' : '') + (r.p ? '<i class="ph"></i>' : '') + '</b>' : '') + '</button>';
+  }
+  $('grid').innerHTML = h;
+  $('legend').innerHTML = S.moods.map(m => '<span style="--c:' + (isColor(m.c) ? m.c : '#ccc') + '">' + esc(m.n) + '</span>').join('');
+  renderDeco();
+}
+function renderDeco() {
+  const items = decoOf();
+  if (dSel >= items.length) dSel = -1;
+  $('deco').innerHTML = items.map((d, i) => '<div class="dk' + (decorating && i === dSel ? ' sel' : '') + '" data-i="' + i + '" style="left:' + d.x + '%;top:' + d.y + '%;width:' + Math.round(46 * d.s) + 'px;--r:' + d.r + 'deg">' + stickerArt(stickerOf(d.id)) + '<button class="x" data-x="' + i + '" aria-label="拿掉這個貼紙">×</button></div>').join('');
+  for (const id of ['d-small', 'd-big', 'd-turn', 'd-del']) $(id).disabled = dSel < 0;
+}
+const lastHtml = {};
+function setHtml(id, html) { if (lastHtml[id] !== html) { lastHtml[id] = html; $(id).innerHTML = html; } }
+function renderDay(refreshText) {
+  const [y, mo, d] = sel.split('-').map(Number);
+  const wd = new Date(y, mo - 1, d).getDay();
+  $('dtitle').innerHTML = esc(mo + '月' + d + '日') + '<small>星期' + WD[wd] + (sel === TODAY ? '・今天' : '') + '</small>';
+  const r = live(sel), fut = sel > TODAY;
+  setHtml('moods', S.moods.map(m => '<button data-m="' + esc(m.id) + '" class="' + (r && r.m === m.id ? 'on' : '') + '" style="--c:' + (isColor(m.c) ? m.c : '#ccc') + '"' + (fut ? ' disabled' : '') + ' aria-pressed="' + !!(r && r.m === m.id) + '">' + esc(m.n) + '</button>').join(''));
+  const p = r && r.p, src = photoSrc(sel, p);
+  setHtml('photo', (p ? (src ? '<img src="' + esc(src) + '" alt="這天的照片">' : '<p class="note">這張照片讀不到，可能被瀏覽器清掉了。</p>') : '')
+    + (fut ? '' : '<div class="row" style="margin-top:0"><span class="pill file">' + (p ? '換一張' : '加照片') + '<input type="file" id="pfile" accept="image/*" aria-label="選照片"></span>'
+    + (p ? '<button class="pill" id="pdel">拿掉照片</button>' : '') + '</div>'));
+  $('futmsg').hidden = !fut;
+  $('line').disabled = fut;
+  $('clear').disabled = fut || !r;
+  if (refreshText && document.activeElement !== $('line')) $('line').value = r ? (r.t || '') : '';
+}
+function renderMonth() {
+  const n = new Date(vy, vm + 1, 0).getDate();
+  const recs = [];
+  for (let d = 1; d <= n; d++) { const k = keyOf(vy, vm, d), r = live(k); if (r) recs.push([d, r, k]); }
+  const withMood = recs.filter(([, r]) => moodOf(r.m));
+  const counts = S.moods.map(m => [m, withMood.filter(([, r]) => r.m === m.id).length]);
+  const top = counts.slice().sort((a, b) => b[1] - a[1])[0];
+  if (!recs.length) {
+    $('mbig').textContent = (vm + 1) + '月還沒有記錄';
+    $('msub').textContent = '點上面的日子，選一個顏色就開始了。';
+  } else {
+    $('mbig').innerHTML = (vm + 1) + '月記了 <b>' + recs.length + '</b> 天';
+    $('msub').textContent = top && top[1] ? '最常出現的心情是「' + top[0].n + '」，共 ' + top[1] + ' 天。' : '';
+  }
+  const max = Math.max(1, ...counts.map(c => c[1]));
+  $('bars').innerHTML = withMood.length ? counts.map(([m, c]) => '<div class="bar" style="--c:' + (isColor(m.c) ? m.c : '#ccc') + '"><span>' + esc(m.n) + '</span><div><b style="width:' + (c / max * 100) + '%"></b></div><em>' + c + '</em></div>').join('') : '';
+  const ls = recs.filter(([, r]) => r.t || r.p);
+  $('lines').innerHTML = ls.length ? ls.map(([d, r, k]) => {
+    const m = moodOf(r.m), src = photoSrc(k, r.p);
+    return '<li' + (m && isColor(m.c) ? ' style="--c:' + m.c + '"' : '') + '><span>' + (vm + 1) + '/' + d + (m ? ' ' + esc(m.n) : '') + '</span><p>' + esc(r.t || '') + '</p>' + (src ? '<img src="' + esc(src) + '" alt="">' : '<i></i>') + '</li>';
+  }).join('') : '<li><span></span><p class="note">這個月還沒寫下句子。</p></li>';
+}
+function renderColors() {
+  if ($('colors').contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+  $('bgs').innerHTML = BGS.map(b => '<button data-bg="' + b.c + '" class="' + (S.bg === b.c ? 'on' : '') + '" style="--c:' + (b.c || 'var(--bg)') + '" aria-label="背景：' + b.n + '" aria-pressed="' + (S.bg === b.c) + '"></button>').join('')
+    + '<input type="color" id="bgpick" value="' + (isColor(S.bg) ? S.bg : '#f6dde4') + '" aria-label="自己選背景顏色">';
+  $('medit').innerHTML = S.moods.map(m => '<div><input type="color" id="mc-' + esc(m.id) + '" data-m="' + esc(m.id) + '" value="' + (isColor(m.c) ? m.c : '#cccccc') + '" aria-label="' + esc(m.n) + '的顏色"><input type="text" id="mn-' + esc(m.id) + '" data-m="' + esc(m.id) + '" maxlength="8" value="' + esc(m.n) + '" aria-label="心情名字"></div>').join('');
+}
+function setSync() {
+  $('sync').textContent = '只存在這台裝置的瀏覽器裡，記得定期匯出備份';
+}
+function renderAll(refreshText) { applyBg(); renderCal(); renderDay(refreshText); renderMonth(); renderColors(); setSync(); }
+
+// ---- day events ----
+let tTimer = null;
+function commitText() {
+  if (sel > TODAY) return;
+  const t = $('line').value.trim(), r = live(sel);
+  if ((r ? r.t || '' : '') === t) return;
+  update(sel, {t});
+  renderCal(); renderMonth(); $('clear').disabled = !live(sel);
+}
+function flushText() { if (!tTimer) return; clearTimeout(tTimer); tTimer = null; commitText(); }
+const stopText = () => { if (tTimer) { clearTimeout(tTimer); tTimer = null; } };
+
+$('grid').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]');
+  if (!b || b.dataset.k > TODAY) return;
+  flushText();
+  sel = b.dataset.k; $('saved').textContent = '';
+  renderCal(); renderDay(true);
+});
+$('moods').addEventListener('click', e => {
+  const b = e.target.closest('button[data-m]');
+  if (!b || sel > TODAY) return;
+  const r = live(sel); stopText();
+  update(sel, {m: r && r.m === b.dataset.m ? null : b.dataset.m, t: $('line').value.trim()});
+  renderCal(); renderDay(false); renderMonth();
+});
+$('photo').addEventListener('change', async e => {
+  if (e.target.id !== 'pfile') return;
+  const f = e.target.files && e.target.files[0], k = sel;
+  e.target.value = '';
+  if (!f) return;
+  $('saved').textContent = '照片處理中…';
+  try {
+    const blob = await shrink(f);
+    const old = live(k) && live(k).p;
+    const p = await storePhoto(k, blob);
+    if (old && !(old.l && p.l)) dropPhoto(k, old);
+    update(k, {p});
+    $('saved').textContent = '照片已儲存';
+  } catch (err) {
+    $('saved').textContent = err && err.name === 'QuotaExceededError' ? '空間滿了，照片存不進去。請先匯出備份，再拿掉一些舊照片。' : '這張照片存不進去，可以換一張試試（有些手機的特殊格式讀不了）。';
+  }
+  checkSpace();
+  renderCal(); renderDay(false); renderMonth();
+});
+$('photo').addEventListener('click', e => {
+  if (e.target.id !== 'pdel') return;
+  const r = live(sel); if (!r || !r.p) return;
+  dropPhoto(sel, r.p); update(sel, {p: null});
+  $('saved').textContent = '照片已拿掉';
+  renderCal(); renderDay(false); renderMonth();
+});
+$('line').addEventListener('input', () => { $('saved').textContent = ''; clearTimeout(tTimer); tTimer = setTimeout(() => { tTimer = null; commitText(); }, 700); });
+$('line').addEventListener('blur', flushText);
+$('clear').addEventListener('click', () => {
+  stopText();
+  const r = live(sel); if (r && r.p) dropPhoto(sel, r.p);
+  S.days[sel] = {del: true, at: Date.now()}; keepLocal();
+  $('line').value = ''; $('saved').textContent = '這天已清除';
+  renderCal(); renderDay(false); renderMonth();
+});
+const go = dm => { flushText(); dSel = -1; vm += dm; if (vm < 0) { vm = 11; vy--; } if (vm > 11) { vm = 0; vy++; } renderCal(); renderMonth(); };
+$('prev').addEventListener('click', () => go(-1));
+$('next').addEventListener('click', () => go(1));
+$('today-btn').addEventListener('click', () => { flushText(); checkDay(); vy = now.getFullYear(); vm = now.getMonth(); sel = TODAY; $('saved').textContent = ''; renderCal(); renderDay(true); renderMonth(); });
+$('color-btn').addEventListener('click', () => { $('colors').open = true; $('colors').scrollIntoView({behavior: 'smooth', block: 'start'}); });
+document.addEventListener('keydown', e => { if (e.target.matches('input,textarea')) return; if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); });
+
+// ---- sticker decorating ----
+$('pick').innerHTML = STICKERS.map(s => '<button data-s="' + esc(s.id) + '" aria-label="' + esc(s.n) + '">' + stickerArt(s) + '</button>').join('');
+function setDecorating(on) {
+  decorating = on; dSel = -1;
+  document.body.classList.toggle('decorating', on);
+  $('tray').hidden = !on;
+  $('deco-btn').classList.toggle('on', on);
+  $('deco-btn').textContent = on ? '貼完了' : '貼貼紙';
+  if (on) $('cal-box').scrollIntoView({behavior: 'smooth', block: 'start'});
+  renderDeco();
+}
+$('deco-btn').addEventListener('click', () => setDecorating(!decorating));
+$('deco-done').addEventListener('click', () => setDecorating(false));
+$('pick').addEventListener('click', e => {
+  const b = e.target.closest('button[data-s]'); if (!b) return;
+  const items = decoOf().slice();
+  if (items.length >= 40) { $('tray-msg').textContent = '這個月貼滿了（最多 40 個）'; return; }
+  const spots = [[6, 4], [94, 4], [6, 96], [94, 96], [50, 2], [3, 50], [97, 50], [50, 98]];
+  const [x, y] = spots[items.length % spots.length];
+  items.push({id: b.dataset.s, x, y, s: 1, r: Math.round(Math.random() * 30 - 15)});
+  dSel = items.length - 1;
+  saveDeco(items); renderDeco();
+  $('tray-msg').textContent = '拖它到喜歡的位置；邊框外一點也可以';
+});
+const changeSel = fn => { const items = decoOf().map(d => ({...d})); if (!items[dSel]) return; fn(items[dSel]); saveDeco(cleanDeco(items)); renderDeco(); };
+$('d-small').addEventListener('click', () => changeSel(d => { d.s = Math.max(.5, d.s - .2); }));
+$('d-big').addEventListener('click', () => changeSel(d => { d.s = Math.min(2.6, d.s + .2); }));
+$('d-turn').addEventListener('click', () => changeSel(d => { d.r = (d.r + 20) % 360; }));
+const delSel = i => { const items = decoOf().slice(); items.splice(i, 1); dSel = -1; saveDeco(items); renderDeco(); };
+$('d-del').addEventListener('click', () => { if (dSel >= 0) delSel(dSel); });
+let drag = null;
+$('deco').addEventListener('pointerdown', e => {
+  if (!decorating) return;
+  const x = e.target.closest('[data-x]');
+  if (x) { e.preventDefault(); delSel(+x.dataset.x); return; }
+  const el = e.target.closest('.dk'); if (!el) return;
+  e.preventDefault();
+  const i = +el.dataset.i, box = $('cal-box').getBoundingClientRect(), d = decoOf()[i];
+  if (dSel !== i) { dSel = i; renderDeco(); }
+  const node = $('deco').querySelector('.dk[data-i="' + i + '"]');
+  drag = {i, node, box, sx: e.clientX, sy: e.clientY, x0: d.x, y0: d.y, x: d.x, y: d.y, id: e.pointerId};
+  try { node.setPointerCapture(e.pointerId); } catch (err) {}
+});
+$('deco').addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (!(drag.box.width > 0 && drag.box.height > 0)) return;
+  drag.x = clamp(drag.x0 + (e.clientX - drag.sx) / drag.box.width * 100, 0, 100);
+  drag.y = clamp(drag.y0 + (e.clientY - drag.sy) / drag.box.height * 100, -6, 106);
+  drag.node.style.left = drag.x + '%'; drag.node.style.top = drag.y + '%';
+});
+const endDrag = e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const {i, x, y, x0, y0} = drag; drag = null;
+  if (x === x0 && y === y0) return;
+  const items = decoOf().map(d => ({...d}));
+  if (items[i]) { items[i].x = Math.round(x * 10) / 10; items[i].y = Math.round(y * 10) / 10; saveDeco(items); }
+};
+$('deco').addEventListener('pointerup', endDrag);
+$('deco').addEventListener('pointercancel', endDrag);
+
+// ---- colours ----
+$('bgs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-bg]'); if (!b) return;
+  S.bg = b.dataset.bg; saveSettings(); applyBg(); renderColors();
+});
+$('bgs').addEventListener('input', e => { if (e.target.id === 'bgpick' && isColor(e.target.value)) { S.bg = e.target.value; applyBg(); } });
+$('bgs').addEventListener('change', e => { if (e.target.id === 'bgpick' && isColor(e.target.value)) { S.bg = e.target.value; saveSettings(); applyBg(); for (const b of $('bgs').querySelectorAll('button')) b.classList.toggle('on', b.dataset.bg === S.bg); } });
+$('medit').addEventListener('change', e => {
+  const el = e.target, m = moodOf(el.dataset.m); if (!m) return;
+  if (el.type === 'color' && isColor(el.value)) m.c = el.value;
+  if (el.type === 'text') { const v = el.value.trim(); if (v) m.n = v; else el.value = m.n; }
+  saveSettings(); renderCal(); renderDay(false); renderMonth();
+});
+$('mreset').addEventListener('click', () => { S.moods = DEF.map(m => ({...m})); saveSettings(); renderAll(false); });
+
+// ---- backup ----
+function dataToBlob(d) {
+  const i = d.indexOf(','), type = d.slice(5, d.indexOf(';')), bin = atob(d.slice(i + 1));
+  const a = new Uint8Array(bin.length);
+  for (let j = 0; j < bin.length; j++) a[j] = bin.charCodeAt(j);
+  return new Blob([a], {type});
+}
+const blobToData = b => new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); });
+async function photoBlob(k, p) {
+  if (p.l) return idb('readonly', st => st.get(k));
+  return null;
+}
+async function exportText() {
+  const days = {};
+  let lost = 0;
+  for (const k in S.days) {
+    const r = live(k); if (!r) continue;
+    const o = {m: r.m || null, t: r.t || '', at: r.at || 0};
+    if (r.p) { try { const b = await photoBlob(k, r.p); if (b) o.p = {d: await blobToData(b)}; else lost++; } catch (e) { lost++; } }
+    days[k] = o;
+  }
+  return [JSON.stringify({app: 'mood-calendar', v: 2, moods: S.moods, bg: S.bg, deco: S.deco, days}), lost];
+}
+$('export').addEventListener('click', async () => {
+  $('bnote').textContent = '準備中…';
+  const [txt, lost] = await exportText();
+  const extra = lost ? '（有 ' + lost + ' 張照片讀不到，沒放進去）' : '';
+  const show = msg => { $('out').hidden = false; $('outrow').hidden = false; $('out').value = txt; $('bnote').textContent = msg + extra; };
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([txt], {type: 'application/json'}));
+    a.download = 'mood-calendar-' + TODAY + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    $('bnote').textContent = '備份檔已下載，請到手機的「下載」資料夾找。' + extra;
+  } catch (e) { show('存檔沒成功，請按「複製備份內容」，貼到記事本或備忘錄存起來。'); }
+});
+$('copy').addEventListener('click', () => {
+  navigator.clipboard.writeText($('out').value).then(() => { $('bnote').textContent = '已複製。'; }).catch(() => { $('out').select(); $('bnote').textContent = '無法自動複製，內容已選取，請長按複製。'; });
+});
+async function importText(txt) {
+  let o;
+  try { o = JSON.parse(txt); } catch (e) { $('bnote').textContent = '讀不懂這個檔案，請確認是心情月曆的備份。'; return; }
+  if (!o || typeof o.days !== 'object' || !o.days) { $('bnote').textContent = '這不是心情月曆的備份。'; return; }
+  $('bnote').textContent = '匯入中…';
+  let n = 0, bad = 0;
+  for (const k in o.days) {
+    const r = o.days[k];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !r || typeof r !== 'object') continue;
+    const cur = S.days[k], at = Number(r.at) || 0;
+    if (cur && live(k) && (cur.at || 0) >= at) continue;
+    const rec = {m: typeof r.m === 'string' ? r.m : null, t: typeof r.t === 'string' ? r.t.slice(0, 100) : '', p: null, at};
+    if (r.p && typeof r.p.d === 'string' && /^data:image\/(jpeg|png|webp|gif);base64,/.test(r.p.d)) {
+      try { rec.p = await storePhoto(k, dataToBlob(r.p.d)); } catch (e) { bad++; }
+    }
+    if (!has(rec)) continue;
+    const old = cur && live(k) && cur.p;
+    if (old && !(old.l && rec.p && rec.p.l)) dropPhoto(k, old);
+    S.days[k] = rec; n++;
+  }
+  if (o.deco && typeof o.deco === 'object') {
+    for (const mk in o.deco) {
+      const d = o.deco[mk];
+      if (!/^\d{4}-\d{2}$/.test(mk) || !d) continue;
+      const cur = S.deco[mk];
+      if (!cur || (cur.at || 0) < (Number(d.at) || 0)) { S.deco[mk] = {items: cleanDeco(d.items), at: Number(d.at) || Date.now()}; }
+    }
+  }
+  if (Array.isArray(o.moods) && o.moods.length) {
+    const ms = safeMoods(o.moods);
+    if (ms.length) S.moods = fixMoods(ms);
+  }
+  if (isColor(o.bg)) S.bg = o.bg;
+  saveSettings();
+  $('bnote').textContent = '匯入了 ' + n + ' 天。' + (bad ? '有 ' + bad + ' 張照片沒匯入成功。' : '');
+  renderAll(true);
+}
+$('import').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  f.text().then(importText).catch(() => { $('bnote').textContent = '讀不到這個檔案。'; });
+  e.target.value = '';
+});
+$('paste-in').addEventListener('click', () => importText($('out').value));
+
+renderAll(true);
+checkSpace();
+// keep "today" right when the page stays open past midnight
+function checkDay() {
+  const d = new Date(), k = keyOf(d.getFullYear(), d.getMonth(), d.getDate());
+  if (k === TODAY) return false;
+  const oldT = TODAY, onOld = vy === now.getFullYear() && vm === now.getMonth();
+  now = d; TODAY = k;
+  if (sel === oldT && !tTimer && document.activeElement !== $('line')) {
+    sel = TODAY;
+    if (onOld && !decorating && !drag) { vy = d.getFullYear(); vm = d.getMonth(); }
+  }
+  renderCal(); renderDay(sel === TODAY); renderMonth();
+  return true;
+}
+setInterval(checkDay, 60000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushText(); else checkDay(); });
+window.addEventListener('pagehide', flushText);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+}
+</script>
+</body>
+</html>
